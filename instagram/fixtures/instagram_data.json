@@ -297,7 +297,7 @@
             "updated_at": "2023-11-01T12:00:00Z",
             "is_active": true,
             "post": 1,
-            "image": ""
+            "image": "images/demo/post-01-a.jpg"
         }
     },
     {
@@ -308,7 +308,7 @@
             "updated_at": "2023-11-02T14:30:00Z",
             "is_active": true,
             "post": 2,
-            "image": ""
+            "image": "images/demo/post-02.jpg"
         }
     },
     {
@@ -319,7 +319,7 @@
             "updated_at": "2023-11-03T09:15:00Z",
             "is_active": true,
             "post": 3,
-            "image": ""
+            "image": "images/demo/post-03.jpg"
         }
     },
     {
@@ -330,7 +330,7 @@
             "updated_at": "2023-11-04T18:45:00Z",
             "is_active": true,
             "post": 4,
-            "image": ""
+            "image": "images/demo/post-04.jpg"
         }
     },
     {
@@ -341,7 +341,7 @@
             "updated_at": "2023-11-05T20:10:00Z",
             "is_active": true,
             "post": 5,
-            "image": ""
+            "image": "images/demo/post-05.jpg"
         }
     },
     {
@@ -352,7 +352,7 @@
             "updated_at": "2023-11-06T07:30:00Z",
             "is_active": true,
             "post": 6,
-            "image": ""
+            "image": "images/demo/post-06.jpg"
         }
     },
     {
@@ -363,7 +363,7 @@
             "updated_at": "2023-11-07T11:20:00Z",
             "is_active": true,
             "post": 7,
-            "image": ""
+            "image": "images/demo/post-07.jpg"
         }
     },
     {
@@ -374,7 +374,7 @@
             "updated_at": "2023-11-08T16:00:00Z",
             "is_active": true,
             "post": 8,
-            "image": ""
+            "image": "images/demo/post-08.jpg"
         }
     },
     {
@@ -385,7 +385,7 @@
             "updated_at": "2023-11-09T13:40:00Z",
             "is_active": true,
             "post": 9,
-            "image": ""
+            "image": "images/demo/post-09.jpg"
         }
     },
     {
@@ -396,7 +396,29 @@
             "updated_at": "2023-11-10T22:15:00Z",
             "is_active": true,
             "post": 10,
-            "image": ""
+            "image": "images/demo/post-10.jpg"
+        }
+    },
+    {
+        "model": "instagram.image",
+        "pk": 11,
+        "fields": {
+            "created_at": "2023-11-01T12:00:00Z",
+            "updated_at": "2023-11-01T12:00:00Z",
+            "is_active": true,
+            "post": 1,
+            "image": "images/demo/post-01-b.jpg"
+        }
+    },
+    {
+        "model": "instagram.image",
+        "pk": 12,
+        "fields": {
+            "created_at": "2023-11-01T12:00:00Z",
+            "updated_at": "2023-11-01T12:00:00Z",
+            "is_active": true,
+            "post": 1,
+            "image": "images/demo/post-01-c.jpg"
         }
     },
     {

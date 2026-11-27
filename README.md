@@ -121,3 +121,31 @@ git pull --ff-only origin main && docker compose up -d --build --wait
 این فرمان کد را از گیت‌هاب می‌گیرد و کانتینرهای لازم را با حفظ داده‌ها بازسازی می‌کند.
 برای دیدن وضعیت از `docker compose ps` و برای بررسی خطا از
 `docker compose logs --tail=100 web gateway` استفاده کن.
+
+### بارگذاری دادهٔ نمونه
+
+فیکسچرها ۱۰ پست و ۱۲ عکس نمونه دارند. حساب‌های نمونه امکان ورود و دسترسی مدیریتی ندارند.
+برای بارگذاری اولیه، این دستورها را بعد از ساخت نسخه‌ای که عکس‌ها را دارد و قبل از ایجاد ادمین اجرا کن.
+بررسی اول جلوی بارگذاری روی دیتابیسی را می‌گیرد که از قبل حساب یا محتوای پروژه دارد، چون فیکسچرها شناسهٔ ثابت دارند.
+
+```sh
+docker compose exec -T web python manage.py shell <<'PY'
+from accounts.models import CustomUser
+from instagram.models import Comment, Image, Post, UserProfile
+
+if any(model.objects.exists() for model in (CustomUser, UserProfile, Post, Image, Comment)):
+    raise SystemExit("Demo import stopped: the database already has users or content.")
+PY
+```
+
+اگر بررسی با موفقیت تمام شد، تصاویر را در volume رسانه کپی کن و هر دو فیکسچر را یک‌جا بارگذاری کن.
+
+```sh
+docker compose exec -T web sh -ec '
+  mkdir -p /app/media/images/demo
+  cp -n /app/instagram/fixtures/post_images/*.jpg /app/media/images/demo/
+' &&
+docker compose exec -T web python manage.py loaddata accounts_data instagram_data
+```
+
+مسیر `/instagram/posts/1/` باید سه نشانی تصویر در فیلد `images` برگرداند.

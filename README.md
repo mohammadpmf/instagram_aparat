@@ -52,6 +52,14 @@ openssl rand -hex 32
 HTTPS آن را در `DJANGO_CSRF_TRUSTED_ORIGINS` بنویس. نام کاربر، نام دیتابیس و رمز آن هنگام
 ساخت دیتابیس اعمال می‌شوند. تغییر رمز در `.env` به‌تنهایی رمز دیتابیس موجود را عوض نمی‌کند.
 
+اگر VPS برای دریافت ایمیج‌ها از میرور چابکان استفاده می‌کند، این خط را به همان `.env`
+اضافه کن. این تنظیم برای ایمیج PostgreSQL و ایمیج‌های پایهٔ Python و Nginx اعمال می‌شود.
+[راهنمای میرور چابکان](https://mirror2.chabokan.net/registry/docker/)
+
+```dotenv
+DOCKER_IMAGE_PREFIX=mirror2.chabokan.net/library/
+```
+
 ```sh
 docker compose up -d --build --wait
 docker compose ps

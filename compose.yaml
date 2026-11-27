@@ -2,7 +2,7 @@ name: instagram_aparat
 
 services:
   db:
-    image: postgres:17-alpine
+    image: ${DOCKER_IMAGE_PREFIX:-}postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB_NAME:-instagram}
@@ -17,7 +17,10 @@ services:
       retries: 20
 
   web:
-    build: .
+    build:
+      context: .
+      args:
+        DOCKER_IMAGE_PREFIX: ${DOCKER_IMAGE_PREFIX:-}
     restart: unless-stopped
     environment:
       DJANGO_DEBUG: "false"
@@ -43,7 +46,10 @@ services:
       retries: 20
 
   gateway:
-    build: ./deploy
+    build:
+      context: ./deploy
+      args:
+        DOCKER_IMAGE_PREFIX: ${DOCKER_IMAGE_PREFIX:-}
     restart: unless-stopped
     depends_on:
       web:

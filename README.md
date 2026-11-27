@@ -1,1 +1,115 @@
 # A Django Rest Framework (DRF) based API set for people to use (Fake Instagram API). Specially for people in Iran when the Internet is restricted.
+
+## استقرار روی VPS
+
+به Docker Engine، افزونهٔ Docker Compose v2 و Git نیاز داری. Django با Gunicorn اجرا می‌شود،
+PostgreSQL داده‌ها را نگه می‌دارد و Nginx داخلی درخواست‌ها، فایل‌های استاتیک و تصاویر را مدیریت می‌کند.
+فقط Nginx داخلی روی میزبان پورت دارد و آن هم به‌طور پیش‌فرض روی `127.0.0.1:8095` گوش می‌دهد.
+اگر این پورت اشغال است، `APP_PORT` را در `.env` به یک پورت آزاد تغییر بده.
+
+### ۱. اتصال VPS به GitHub
+
+روی VPS، با کاربری که قرار است به‌روزرسانی را اجرا کند، ریپو را در یک پوشهٔ ثابت کلون کن.
+برای ریپوی عمومی از HTTPS استفاده کن.
+
+```sh
+git clone https://github.com/mohammadpmf/instagram_aparat.git
+cd instagram_aparat
+```
+
+برای ریپوی خصوصی، روی VPS یک کلید SSH اختصاصی بساز.
+
+```sh
+install -d -m 700 ~/.ssh
+ssh-keygen -t ed25519 -f ~/.ssh/instagram_aparat_deploy -C instagram-aparat-vps
+cat ~/.ssh/instagram_aparat_deploy.pub
+```
+
+کلید عمومی را در **Settings → Deploy keys → Add deploy key** گیت‌هاب اضافه کن و
+گزینهٔ **Allow write access** را خاموش بگذار. هنگام اولین اتصال، اثرانگشت میزبان را با
+[اثر‌انگشت‌های رسمی GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints) مقایسه کن.
+سپس کلون کن و مسیر کلید را در تنظیمات محلی همان کلون ذخیره کن تا `git pull` هم از آن استفاده کند.
+
+```sh
+git -c core.sshCommand='ssh -i ~/.ssh/instagram_aparat_deploy -o IdentitiesOnly=yes' \
+  clone git@github.com:mohammadpmf/instagram_aparat.git
+cd instagram_aparat
+git config --local core.sshCommand 'ssh -i ~/.ssh/instagram_aparat_deploy -o IdentitiesOnly=yes'
+```
+
+### ۲. تنظیم و اجرای اولیه
+
+```sh
+umask 077
+cp .env.example .env
+chmod 600 .env
+openssl rand -hex 32
+openssl rand -hex 32
+```
+
+در `.env` خروجی اول را برای `DJANGO_SECRET_KEY` و خروجی دوم را برای
+`POSTGRES_DB_PASSWORD` بگذار. دامنهٔ واقعی API را در `DJANGO_ALLOWED_HOSTS` و نشانی
+HTTPS آن را در `DJANGO_CSRF_TRUSTED_ORIGINS` بنویس. نام کاربر، نام دیتابیس و رمز آن هنگام
+ساخت دیتابیس اعمال می‌شوند. تغییر رمز در `.env` به‌تنهایی رمز دیتابیس موجود را عوض نمی‌کند.
+
+```sh
+docker compose up -d --build --wait
+docker compose ps
+docker compose exec web python manage.py createsuperuser
+docker compose exec web python manage.py check --deploy
+```
+
+Django هنگام راه‌اندازی، مهاجرت‌های دیتابیس و `collectstatic` را اجرا می‌کند.
+دیتابیس و تصاویر در volumeهای دائمی ذخیره می‌شوند. از هر دو بکاپ بگیر.
+ارسال ایمیل در محیط عملیاتی غیرفعال است.
+
+### ۳. وصل کردن دامنه به پراکسی VPS
+
+رکورد DNS زیردامنه را به VPS اشاره بده و TLS را روی پراکسی فعلی فعال کن. اگر پراکسی
+روی خود میزبان است، مقصد را `http://127.0.0.1:8095` قرار بده. پراکسی باید نام دامنهٔ
+درخواست را در `Host` نگه دارد و خودش مقدار `X-Forwarded-Proto` را بر اساس اتصال
+کاربر تنظیم کند. اگر پراکسی میزبان Nginx است، این تنظیم را در بخش `location` قرار بده.
+
+```nginx
+location / {
+    client_max_body_size 25m;
+    proxy_pass http://127.0.0.1:8095;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+اگر پراکسی خودش کانتینری است، فایل محلی `compose.override.yaml` را با نام شبکهٔ واقعی
+پراکسی بساز و مقصد آن را `http://instagram-aparat-gateway:80` قرار بده. فقط سرویس
+`gateway` را به شبکه‌ای وصل کن که پراکسی و سرویس‌های مورداعتماد روی آن هستند.
+
+```yaml
+services:
+  gateway:
+    networks:
+      default: {}
+      proxy:
+        aliases:
+          - instagram-aparat-gateway
+
+networks:
+  proxy:
+    external: true
+    name: existing_proxy_network
+```
+
+پس از تنظیم پراکسی، `https://api.example.com/instagram/posts/` و
+`https://api.example.com/admin/` را با دامنهٔ واقعی امتحان کن.
+
+### ۴. دریافت و اعمال به‌روزرسانی
+
+پس از پوش کردن تغییرات روی شاخهٔ `main`، فرمان زیر را در همان پوشه روی VPS اجرا کن.
+
+```sh
+git pull --ff-only origin main && docker compose up -d --build --wait
+```
+
+این فرمان کد را از گیت‌هاب می‌گیرد و کانتینرهای لازم را با حفظ داده‌ها بازسازی می‌کند.
+برای دیدن وضعیت از `docker compose ps` و برای بررسی خطا از
+`docker compose logs --tail=100 web gateway` استفاده کن.

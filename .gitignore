@@ -1,3 +1,7 @@
 .env
 .vscode
 __pycache__/
+/.venv/
+/media/
+/staticfiles/
+/compose.override.yaml

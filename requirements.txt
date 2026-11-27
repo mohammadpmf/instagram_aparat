@@ -8,6 +8,7 @@ djangorestframework==3.18.0
 djangorestframework_simplejwt==5.5.1
 drf-spectacular==0.30.0
 gprof2dot==2025.4.14
+gunicorn==27.0.1
 inflection==0.5.1
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1

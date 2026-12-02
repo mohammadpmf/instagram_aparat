@@ -30,8 +30,10 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
     TokenVerifyView,
 )
+from instagram.views import post_image
 
 urlpatterns = [
+    path("media/images/<path:filename>", post_image, name="post-image"),
     path("", RedirectView.as_view(pattern_name="swagger-ui"), name="home"),
     path("admin/", admin.site.urls),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
@@ -51,7 +53,9 @@ urlpatterns = [
 if settings.DEBUG:
     import debug_toolbar
 
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(
+        f"{settings.MEDIA_URL}profiles/", document_root=f"{settings.MEDIA_ROOT}/profiles"
+    )
     urlpatterns = [
         path("silk/", include("silk.urls", namespace="silk")),
         path("__debug__/", include(debug_toolbar.urls)),

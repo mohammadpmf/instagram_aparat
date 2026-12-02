@@ -1,4 +1,6 @@
-from django.db import models
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
@@ -31,10 +33,17 @@ class UserProfile(Base):
 
 
 class Post(Base):
+    MAX_PER_USER = 5
+    MAX_IMAGES = 10
+
     user = models.ForeignKey(
         to=UserProfile, on_delete=models.CASCADE, related_name="posts"
     )
     caption = models.TextField(max_length=1000, blank=True)
+    is_approved = models.BooleanField(
+        default=False,
+        help_text="Approved posts can be viewed publicly when active.",
+    )
     likes = models.ManyToManyField(
         to=UserProfile, related_name="liked_posts", blank=True
     )
@@ -63,3 +72,17 @@ class Comment(Base):
 
     def __str__(self):
         return f"{self.text}"
+
+
+@receiver(post_delete, sender=Image)
+def remove_unused_image_file(sender, instance, using, **kwargs):
+    name = instance.image.name
+    if not name:
+        return
+    storage = instance.image.storage
+
+    def remove_file():
+        if not sender.objects.using(using).filter(image=name).exists():
+            storage.delete(name)
+
+    transaction.on_commit(remove_file, using=using, robust=True)

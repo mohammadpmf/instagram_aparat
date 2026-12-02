@@ -1,4 +1,4 @@
-from django.conf import settings
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import UserProfile, Post, Image, Comment
@@ -65,6 +65,7 @@ class PostReadSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "caption",
+            "is_approved",
             "likes_count",
             "likes",
             "images",
@@ -90,6 +91,7 @@ class PostWriteSerializer(serializers.ModelSerializer):
         child=serializers.ImageField(),
         write_only=True,
         required=False,
+        max_length=Post.MAX_IMAGES,
     )
 
     def validate(self, attrs):
@@ -110,18 +112,30 @@ class PostWriteSerializer(serializers.ModelSerializer):
                 )
         return attrs
 
+    @transaction.atomic
     def create(self, validated_data):
-        images = validated_data.pop("images", [])
-        user_profile = self.context.get("request").user.profile
+        images = validated_data.pop("images")
+        user = self.context["request"].user
+        user_profile = UserProfile.objects.select_for_update().filter(pk=user.pk).first()
+        if user_profile is None:
+            raise serializers.ValidationError(
+                {"user": "A profile is required to create a post."}
+            )
+        if user_profile.posts.count() >= Post.MAX_PER_USER:
+            raise serializers.ValidationError(
+                {"non_field_errors": [f"You can have at most {Post.MAX_PER_USER} posts."]}
+            )
         post = Post.objects.create(user=user_profile, **validated_data)
         Image.objects.bulk_create([Image(post=post, image=img) for img in images])
         return post
 
     def update(self, instance, validated_data):
         images = validated_data.pop("images", None)
-        for attr, value in validated_data.items():
-            setattr(instance, attr, value)
-        instance.save()
+        caption = validated_data.get("caption", instance.caption)
+        if caption != instance.caption or images is not None:
+            instance.caption = caption
+            instance.is_approved = False
+            instance.save(update_fields=["caption", "is_approved", "updated_at"])
 
         if images:
             instance.images.all().delete()
@@ -135,7 +149,7 @@ class PostWriteSerializer(serializers.ModelSerializer):
 
     def to_internal_value(self, data):
         # Convert empty string to empty list for ListField
-        if hasattr(data, "get") and data.get("images") == "":
+        if hasattr(data, "setlist") and data.get("images") == "":
             data = data.copy()
             data.setlist("images", [])
         return super().to_internal_value(data)

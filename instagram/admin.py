@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.utils.html import format_html
 from django.db.models import Count
@@ -12,8 +13,13 @@ from .models import UserProfile, Post, Image, Comment
 class ImageInline(admin.TabularInline):
     model = Image
     extra = 1
+    max_num = Post.MAX_IMAGES
     fields = ("image", "preview", "is_active")
     readonly_fields = ("preview",)
+
+    def get_formset(self, request, obj=None, **kwargs):
+        kwargs["validate_max"] = True
+        return super().get_formset(request, obj, **kwargs)
 
     @admin.display(description="Preview")
     def preview(self, obj):
@@ -127,8 +133,26 @@ class UserProfileAdmin(admin.ModelAdmin):
 # ---------------------------------------------------------------------------
 
 
+class PostAdminForm(forms.ModelForm):
+    reviewed_at = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.initial["reviewed_at"] = self.instance.updated_at.isoformat()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.instance.pk and cleaned_data.get("is_approved"):
+            current = Post.objects.select_for_update().get(pk=self.instance.pk)
+            if cleaned_data.get("reviewed_at") != current.updated_at.isoformat():
+                self.add_error("is_approved", "This post changed. Reload and review it again.")
+        return cleaned_data
+
+
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
+    form = PostAdminForm
     list_display = (
         "id",
         "user",
@@ -136,10 +160,11 @@ class PostAdmin(admin.ModelAdmin):
         "images_count",
         "likes_count_display",
         "comments_count",
+        "is_approved",
         "is_active",
         "created_at",
     )
-    list_filter = ("is_active", "created_at", "user")
+    list_filter = ("is_approved", "is_active", "created_at", "user")
     search_fields = (
         "caption",
         "user__username",
@@ -158,7 +183,7 @@ class PostAdmin(admin.ModelAdmin):
         (
             None,
             {
-                "fields": ("user", "caption", "likes"),
+                "fields": ("user", "caption", "likes", "is_approved", "reviewed_at"),
             },
         ),
         (

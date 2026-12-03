@@ -160,3 +160,13 @@ docker compose exec -T web python manage.py loaddata accounts_data instagram_dat
 برای انتشار، در پنل Django Admin بخش **Instagram → Posts** را باز کن، پست و تصاویرش را
 بررسی کن، گزینهٔ **Is approved** را بزن و ذخیره کن. یک پست برای انتشار باید فعال نیز باشد.
 مهاجرت پست‌های فعال قبلی را به‌عنوان پست‌های تأییدشده نگه می‌دارد.
+
+### ثبت‌نام و ارسال پست از API
+
+1. به `POST /api/register/` یک JSON با سه فیلد `username`، `phone_number` و
+   `password` بفرست. شماره را با ارقام انگلیسی وارد کن. پاسخ موفق `201` است و
+   شناسه و نام کاربری را برمی‌گرداند. پروفایل هنگام ثبت‌نام ساخته می‌شود.
+2. برای ورود، `username` و `password` را به `POST /api/token/` بفرست و توکن
+   `access` را در Swagger با دکمهٔ **Authorize** وارد کن.
+3. با `POST /instagram/posts/` پست را به‌صورت `multipart/form-data` بفرست.
+   فیلد `images` یک تا ده عکس می‌گیرد و `caption` اختیاری است. پست پس از تأیید عمومی می‌شود.

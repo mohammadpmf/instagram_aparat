@@ -1,5 +1,25 @@
 name: instagram_aparat
 
+x-web-build: &web-build
+  context: .
+  args:
+    DOCKER_IMAGE_PREFIX: ${DOCKER_IMAGE_PREFIX:-}
+
+x-django-env: &django-env
+  DJANGO_DEBUG: "false"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
+  POSTGRES_DB_NAME: ${POSTGRES_DB_NAME:-instagram}
+  POSTGRES_DB_USERNAME: ${POSTGRES_DB_USERNAME:-instagram}
+  POSTGRES_DB_PASSWORD: ${POSTGRES_DB_PASSWORD:?Set POSTGRES_DB_PASSWORD}
+  POSTGRES_DB_HOST: db
+  POSTGRES_DB_PORT: "5432"
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: redis://broker:6379/0
+  KAVENEGAR_API_KEY: ${KAVENEGAR_API_KEY:-}
+  KAVENEGAR_OTP_TEMPLATE: ${KAVENEGAR_OTP_TEMPLATE:-}
+  KAVENEGAR_SENDER: ${KAVENEGAR_SENDER:-}
+  POST_MODERATOR_PHONE_NUMBER: ${POST_MODERATOR_PHONE_NUMBER:-}
+
 services:
   db:
     image: ${DOCKER_IMAGE_PREFIX:-}postgres:17-alpine
@@ -16,25 +36,49 @@ services:
       timeout: 3s
       retries: 20
 
+  redis:
+    image: ${DOCKER_IMAGE_PREFIX:-}redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck: &redis-health
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  broker:
+    image: ${DOCKER_IMAGE_PREFIX:-}redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - broker_data:/data
+    healthcheck: *redis-health
+
+  worker:
+    build: *web-build
+    restart: unless-stopped
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=2"]
+    environment: *django-env
+    depends_on:
+      web:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+
   web:
-    build:
-      context: .
-      args:
-        DOCKER_IMAGE_PREFIX: ${DOCKER_IMAGE_PREFIX:-}
+    build: *web-build
     restart: unless-stopped
     environment:
-      DJANGO_DEBUG: "false"
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
+      <<: *django-env
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS}
       DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
       DJANGO_HTTPS: ${DJANGO_HTTPS:-true}
-      POSTGRES_DB_NAME: ${POSTGRES_DB_NAME:-instagram}
-      POSTGRES_DB_USERNAME: ${POSTGRES_DB_USERNAME:-instagram}
-      POSTGRES_DB_PASSWORD: ${POSTGRES_DB_PASSWORD:?Set POSTGRES_DB_PASSWORD}
-      POSTGRES_DB_HOST: db
-      POSTGRES_DB_PORT: "5432"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      broker:
         condition: service_healthy
     volumes:
       - media:/app/media
@@ -61,6 +105,7 @@ services:
       - static:/app/staticfiles:ro
 
 volumes:
+  broker_data:
   postgres_data:
   media:
   static:

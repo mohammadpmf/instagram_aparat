@@ -17,6 +17,7 @@ from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework import status
 
+from .cache import PublicReadCacheMixin
 from .models import UserProfile, Post, Comment, Image
 from .serializers import (
     UserProfileSerializer,
@@ -56,7 +57,7 @@ from .permissions import IsOwnerOrReadOnly
         responses={status.HTTP_204_NO_CONTENT: None},
     ),
 )
-class UserProfileViewSet(ModelViewSet):
+class UserProfileViewSet(PublicReadCacheMixin, ModelViewSet):
     serializer_class = UserProfileSerializer
     queryset = UserProfile.objects.filter(is_active=True).select_related("user")
     permission_classes = [IsOwnerOrReadOnly]
@@ -87,7 +88,7 @@ def _post_multipart_schema(required_images: bool = True):
     update=extend_schema(request=_post_multipart_schema(required_images=True)),
     partial_update=extend_schema(request=_post_multipart_schema(required_images=False)),
 )
-class PostViewSet(ModelViewSet):
+class PostViewSet(PublicReadCacheMixin, ModelViewSet):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     permission_classes = [IsOwnerOrReadOnly]
 

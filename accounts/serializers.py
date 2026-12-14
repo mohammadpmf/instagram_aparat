@@ -34,6 +34,12 @@ class RegisterSerializer(serializers.ModelSerializer):
         UnicodeUsernameValidator()(username)
         return username
 
+    def validate_phone_number(self, phone):
+        national = phone.removeprefix("+").removeprefix("00")
+        if national.startswith("989") and len(national) == 12:
+            return "0" + national[2:]
+        return phone
+
     def validate(self, attrs):
         username = attrs["username"]
         phone_number = attrs["phone_number"]
@@ -45,26 +51,37 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"password": exc.messages}) from exc
         return attrs
 
-    def check_availability(self, username, phone_number):
+    @staticmethod
+    def check_availability(username, phone_number):
         errors = {}
         if (
             CustomUser.objects.filter(username=username).exists()
             or UserProfile.objects.filter(username=username).exists()
         ):
             errors["username"] = "This username is already in use."
-        if CustomUser.objects.filter(phone_number=phone_number).exists():
+        phone_numbers = [phone_number]
+        if phone_number.startswith("09") and len(phone_number) == 11:
+            international = f"98{phone_number[1:]}"
+            phone_numbers.extend([international, f"+{international}", f"00{international}"])
+        if CustomUser.objects.filter(phone_number__in=phone_numbers).exists():
             errors["phone_number"] = "This phone number is already in use."
         if errors:
             raise serializers.ValidationError(errors)
 
-    def create(self, validated_data):
-        try:
-            with transaction.atomic():
-                user = CustomUser.objects.create_user(**validated_data)
-                UserProfile.objects.create(user=user, username=user.username)
-        except IntegrityError:
-            self.check_availability(
-                validated_data["username"], validated_data["phone_number"]
-            )
-            raise
-        return user
+
+class VerifyRegistrationSerializer(serializers.Serializer):
+    challenge_id = serializers.UUIDField()
+    otp = serializers.RegexField(r"^[0-9]{6}$", min_length=6, max_length=6, write_only=True)
+
+
+def create_verified_account(details):
+    username, phone_number = details["username"], details["phone_number"]
+    RegisterSerializer.check_availability(username, phone_number)
+    try:
+        with transaction.atomic():
+            user = CustomUser.objects.create(**details)
+            UserProfile.objects.create(user=user, username=user.username)
+    except IntegrityError:
+        RegisterSerializer.check_availability(username, phone_number)
+        raise
+    return user

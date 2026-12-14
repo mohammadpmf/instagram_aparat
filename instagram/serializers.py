@@ -1,5 +1,8 @@
+from django.conf import settings
 from django.db import transaction
 from rest_framework import serializers
+
+from accounts.tasks import send_post_review_sms
 
 from .models import UserProfile, Post, Image, Comment
 
@@ -127,6 +130,8 @@ class PostWriteSerializer(serializers.ModelSerializer):
             )
         post = Post.objects.create(user=user_profile, **validated_data)
         Image.objects.bulk_create([Image(post=post, image=img) for img in images])
+        if settings.POST_MODERATOR_PHONE_NUMBER:
+            transaction.on_commit(lambda: send_post_review_sms.delay(post.pk), robust=True)
         return post
 
     def update(self, instance, validated_data):

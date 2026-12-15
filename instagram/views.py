@@ -21,10 +21,11 @@ from .cache import PublicReadCacheMixin
 from .models import UserProfile, Post, Comment, Image
 from .serializers import (
     UserProfileSerializer,
+    UserProfileUpdateSerializer,
     PostReadSerializer,
     PostWriteSerializer,
 )
-from .permissions import IsOwnerOrReadOnly
+from .permissions import IsOwnerOrReadOnly, IsProfileOwner
 
 
 @extend_schema_view(
@@ -43,13 +44,13 @@ from .permissions import IsOwnerOrReadOnly
         responses={status.HTTP_201_CREATED: UserProfileSerializer},
     ),
     update=extend_schema(
-        summary="Update a user",
-        request=UserProfileSerializer,
+        summary="Update your profile and upload a profile picture",
+        request={"multipart/form-data": UserProfileUpdateSerializer},
         responses={status.HTTP_200_OK: UserProfileSerializer},
     ),
     partial_update=extend_schema(
-        summary="Partially update a user",
-        request=UserProfileSerializer,
+        summary="Edit your profile or upload a profile picture",
+        request={"multipart/form-data": UserProfileUpdateSerializer},
         responses={status.HTTP_200_OK: UserProfileSerializer},
     ),
     destroy=extend_schema(
@@ -61,6 +62,17 @@ class UserProfileViewSet(PublicReadCacheMixin, ModelViewSet):
     serializer_class = UserProfileSerializer
     queryset = UserProfile.objects.filter(is_active=True).select_related("user")
     permission_classes = [IsOwnerOrReadOnly]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.action in ("update", "partial_update"):
+            return [IsProfileOwner()]
+        return super().get_permissions()
+
+    def get_serializer_class(self):
+        if self.action in ("update", "partial_update"):
+            return UserProfileUpdateSerializer
+        return super().get_serializer_class()
 
 def _post_multipart_schema(required_images: bool = True):
     # اگر required_images برابر True باشد، فیلد images اجباری است

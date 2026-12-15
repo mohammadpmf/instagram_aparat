@@ -1,6 +1,11 @@
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import transaction
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from accounts.tasks import send_post_review_sms
 
@@ -24,6 +29,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
         fields = [
+            "id",
             "first_name",
             "last_name",
             "email",
@@ -33,11 +39,61 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "profile_username",
         ]
 
+    id = serializers.IntegerField(source="pk", read_only=True)
     first_name = serializers.CharField(source="user.first_name")
     last_name = serializers.CharField(source="user.last_name")
     email = serializers.CharField(source="user.email")
     username = serializers.CharField(source="user.username")
     profile_username = serializers.CharField(source="username")
+
+
+@extend_schema_field(OpenApiTypes.BINARY)
+class ProfilePictureUploadField(serializers.ImageField):
+    pass
+
+
+class UserProfileUpdateSerializer(UserProfileSerializer):
+    first_name = serializers.CharField(
+        source="user.first_name", max_length=150, required=False, allow_blank=True
+    )
+    last_name = serializers.CharField(
+        source="user.last_name", max_length=150, required=False, allow_blank=True
+    )
+    email = serializers.EmailField(
+        source="user.email", max_length=254, required=False, allow_blank=True
+    )
+    username = serializers.CharField(
+        source="user.username",
+        max_length=150,
+        required=False,
+        validators=[
+            UnicodeUsernameValidator(),
+            UniqueValidator(queryset=get_user_model().objects.all()),
+        ],
+    )
+    profile_username = serializers.CharField(
+        source="username",
+        max_length=63,
+        required=False,
+        validators=[UniqueValidator(queryset=UserProfile.objects.all())],
+    )
+    profile_picture = ProfilePictureUploadField(required=False, allow_null=True)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        account_fields = validated_data.pop("user", {})
+        if account_fields:
+            for name, value in account_fields.items():
+                setattr(instance.user, name, value)
+            instance.user.save(update_fields=list(account_fields))
+        if validated_data:
+            for name, value in validated_data.items():
+                setattr(instance, name, value)
+            instance.save(update_fields=[*validated_data, "updated_at"])
+        return instance
+
+    def to_representation(self, instance):
+        return UserProfileSerializer(instance, context=self.context).data
 
 
 class ImageSerializer(serializers.ModelSerializer):
